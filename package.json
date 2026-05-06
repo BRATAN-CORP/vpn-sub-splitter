@@ -1,0 +1,29 @@
+{
+  "name": "vpn-sub-splitter",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Splits a Clash subscription into per-operator groups; serves them via an authenticated Cloudflare Worker; admin UI on GitHub Pages.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "lint": "biome check .",
+    "format": "biome format --write .",
+    "typecheck": "tsc -p worker/tsconfig.json --noEmit",
+    "test": "vitest run --root worker",
+    "test:watch": "vitest --root worker",
+    "dev": "wrangler dev --config wrangler.toml",
+    "deploy": "wrangler deploy --config wrangler.toml",
+    "gen-token": "node scripts/gen-token.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "1.9.4",
+    "@cloudflare/vitest-pool-workers": "0.5.40",
+    "@cloudflare/workers-types": "4.20250109.0",
+    "typescript": "5.7.3",
+    "vitest": "2.1.9",
+    "wrangler": "3.99.0"
+  },
+  "dependencies": {
+    "yaml": "2.7.0"
+  }
+}
