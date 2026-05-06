@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <title>BRATAN-CORP — VPN Sub Splitter</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <main>
+      <h1>BRATAN-CORP · VPN Sub Splitter</h1>
+      <p class="lead">
+        Введи свой персональный токен — получишь готовые ссылки-подписки по каждой
+        логической группе. Скопируй ссылку нужной группы в свой VPN-клиент
+        (Clash, sing-box, Hiddify, FlClash, NekoBox, Karing — что используешь).
+      </p>
+
+      <section class="auth">
+        <label for="token">Твой токен (64 hex символа):</label>
+        <input
+          id="token"
+          name="token"
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          inputmode="text"
+          placeholder="например, a1b2c3d4..."
+          aria-describedby="token-hint"
+        />
+        <p id="token-hint" class="hint">
+          Локально сохранится в браузере (localStorage), наружу не уходит.
+        </p>
+        <button id="load" type="button">Показать мои ссылки</button>
+        <button id="forget" type="button" class="ghost">Забыть токен</button>
+      </section>
+
+      <section id="status" class="status" hidden></section>
+
+      <section id="groups" class="groups" hidden>
+        <h2>Группы</h2>
+        <p class="meta" id="meta"></p>
+        <ul id="group-list"></ul>
+      </section>
+
+      <footer>
+        <p>
+          Авторизация — capability URL: каждый токен это 256 бит случайных
+          данных, перебор невозможен. Не делись своей ссылкой публично — она
+          и есть твой ключ.
+        </p>
+        <p class="muted">
+          source:
+          <a
+            href="https://github.com/BRATAN-CORP/vpn-sub-splitter"
+            rel="noopener"
+            target="_blank"
+          >github.com/BRATAN-CORP/vpn-sub-splitter</a>
+        </p>
+      </footer>
+    </main>
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>

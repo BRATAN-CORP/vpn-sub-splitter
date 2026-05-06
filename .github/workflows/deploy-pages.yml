@@ -1,0 +1,54 @@
+name: Deploy Pages
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'pages/**'
+      - '.github/workflows/deploy-pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: deploy-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build static site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Stamp Worker URL into the page
+        env:
+          WORKER_BASE_URL: ${{ vars.WORKER_BASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${WORKER_BASE_URL:-}" ]; then
+            echo "WORKER_BASE_URL repo variable is not set; building page without Worker URL." >&2
+            echo "Set it under Settings → Secrets and variables → Actions → Variables to your https://*.workers.dev URL." >&2
+            exit 0
+          fi
+          # Replace the sentinel in app.js with the real URL.
+          sed -i "s|__WORKER_BASE_URL__|${WORKER_BASE_URL}|g" pages/app.js
+          # Add a meta tag too, so the page works even if a CDN strips the
+          # JS literal (rare, but cheap to support).
+          sed -i "s|</head>|<meta name=\"worker-base\" content=\"${WORKER_BASE_URL}\">\n  </head>|" pages/index.html
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: pages
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

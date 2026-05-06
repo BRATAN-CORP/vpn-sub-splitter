@@ -1,0 +1,18 @@
+name = "vpn-sub-splitter-bratan-corp"
+main = "worker/src/index.ts"
+compatibility_date = "2025-01-15"
+compatibility_flags = ["nodejs_compat"]
+
+# Public, non-secret config. Secrets (MASTER_SUBSCRIPTION_URL, USER_TOKENS_JSON,
+# UPSTREAM_USER_AGENT) are managed separately via `wrangler secret put` or the
+# GitHub Actions deploy workflow — never committed.
+[vars]
+# How long the upstream subscription is cached in the Worker Cache API
+# (seconds). Lower = fresher; higher = fewer hits to upstream.
+CACHE_TTL_SECONDS = "60"
+# Max requests per minute per (token, IP) tuple. Soft cap, in-memory only.
+RATELIMIT_PER_MINUTE = "60"
+
+# Observability is on by default since 2025; keep enabled so we can debug.
+[observability]
+enabled = true
