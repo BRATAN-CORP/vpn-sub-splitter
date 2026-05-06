@@ -110,7 +110,16 @@ async function loadFor(token) {
     }
     meta = await res.json();
   } catch (err) {
-    setStatus('error', `Не удалось связаться с Worker: ${err?.message}`);
+    // 'Failed to fetch' typically means: CORS rejected (Worker didn't set
+    // access-control-allow-origin), DNS / TLS failure, or workers.dev is
+    // blocked on this network. Give the user a hint instead of just the
+    // raw browser message.
+    const msg = err?.message ?? String(err);
+    const hint =
+      /failed to fetch|networkerror/i.test(msg) || err?.name === 'TypeError'
+        ? ' Проверь, что Worker задеплоен и доступен из твоей сети (workers.dev иногда режут провайдеры).'
+        : '';
+    setStatus('error', `Не удалось связаться с Worker: ${msg}.${hint}`);
     return;
   }
 
