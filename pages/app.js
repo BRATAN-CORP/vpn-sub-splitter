@@ -6,19 +6,25 @@
 //      *for this token*. The Worker enforces auth — we never trust client.
 //   3. For each group, render: label, count, copy-URL button, QR code.
 //
-// The Worker base URL is injected at deploy time. The string below is a
-// sentinel that the GitHub Pages build workflow replaces with the real URL.
-// If we see the sentinel at runtime, it means the page was served outside the
-// deploy pipeline (e.g. `python -m http.server pages/` for local preview);
+// The Worker base URL is injected at deploy time. The string literal below
+// is a sentinel that the GitHub Pages build workflow rewrites to the real URL.
+// If we see the sentinel at runtime, it means the page was served outside
+// the deploy pipeline (e.g. `python -m http.server pages/` for local preview);
 // in that case we fall back to a `?w=` query param so devs can still test.
 const WORKER_BASE_DEFAULT = '__WORKER_BASE_URL__';
 
+// Compare against this sentinel rather than the literal — it's built from
+// string concatenation at runtime so the build-time substitution can't
+// rewrite it too. Without this, every comparison below would be
+// `'<real url>' !== '<real url>'` after deploy and we'd never find the URL.
+const UNREPLACED_SENTINEL = `__WORKER_BASE${'_URL__'}`;
+
 function workerBase() {
   const fromMeta = document.querySelector('meta[name="worker-base"]');
-  if (fromMeta?.content && fromMeta.content !== '__WORKER_BASE_URL__') {
+  if (fromMeta?.content && fromMeta.content !== UNREPLACED_SENTINEL) {
     return fromMeta.content.replace(/\/+$/, '');
   }
-  if (WORKER_BASE_DEFAULT && WORKER_BASE_DEFAULT !== '__WORKER_BASE_URL__') {
+  if (WORKER_BASE_DEFAULT && WORKER_BASE_DEFAULT !== UNREPLACED_SENTINEL) {
     return WORKER_BASE_DEFAULT.replace(/\/+$/, '');
   }
   const u = new URL(window.location.href);
