@@ -1,0 +1,61 @@
+name: Deploy Worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'worker/**'
+      - 'wrangler.toml'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/deploy-worker.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-worker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: wrangler deploy
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Push secrets to Worker
+        # We push every secret on every deploy so rotating a value just means
+        # bumping the Repository Secret. Secrets are sent to wrangler over
+        # stdin; nothing is echoed.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MASTER_SUBSCRIPTION_URL: ${{ secrets.MASTER_SUBSCRIPTION_URL }}
+          USER_TOKENS_JSON: ${{ secrets.USER_TOKENS_JSON }}
+          UPSTREAM_USER_AGENT: ${{ secrets.UPSTREAM_USER_AGENT }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$MASTER_SUBSCRIPTION_URL" \
+            | npx wrangler secret put MASTER_SUBSCRIPTION_URL --config wrangler.toml
+          printf '%s' "$USER_TOKENS_JSON" \
+            | npx wrangler secret put USER_TOKENS_JSON --config wrangler.toml
+          if [ -n "${UPSTREAM_USER_AGENT:-}" ]; then
+            printf '%s' "$UPSTREAM_USER_AGENT" \
+              | npx wrangler secret put UPSTREAM_USER_AGENT --config wrangler.toml
+          fi
+      - name: Deploy Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --config wrangler.toml
+      - name: Print Worker URL
+        run: |
+          echo "Worker should be live at https://vpn-sub-splitter-bratan-corp.<account-subdomain>.workers.dev"
