@@ -183,15 +183,28 @@ function renderGroup(base, token, g) {
   qrBtn.type = 'button';
   qrBtn.className = 'ghost';
   qrBtn.textContent = 'Показать QR';
-  qrBtn.addEventListener('click', () => {
-    const existing = li.querySelector('canvas.qr');
+  qrBtn.addEventListener('click', async () => {
+    const existing = li.querySelector('canvas.qr, .qr-error');
     if (existing) {
       existing.remove();
       qrBtn.textContent = 'Показать QR';
       return;
     }
-    drawQr(li, url);
-    qrBtn.textContent = 'Скрыть QR';
+    qrBtn.disabled = true;
+    qrBtn.textContent = 'Рисую…';
+    try {
+      await drawQr(li, url);
+      qrBtn.textContent = 'Скрыть QR';
+    } catch (err) {
+      const msg = document.createElement('p');
+      msg.className = 'qr-error group-desc';
+      msg.style.color = 'var(--error)';
+      msg.textContent = `Не удалось нарисовать QR: ${err?.message ?? err}`;
+      li.appendChild(msg);
+      qrBtn.textContent = 'Показать QR';
+    } finally {
+      qrBtn.disabled = false;
+    }
   });
   actions.appendChild(qrBtn);
 
@@ -207,8 +220,10 @@ function pluralRu(n) {
   return 'ов';
 }
 
-// QR code drawing — uses a tiny pure-JS QR library loaded on demand. This
-// avoids paying for the bytes unless the user actually clicks "Show QR".
+// QR code drawing — uses a vendored pure-JS QR library loaded on demand. The
+// library lives in `qrcode.mjs` next to this file so the page is fully
+// self-contained and works on networks where third-party CDNs (esm.sh,
+// jsdelivr, unpkg) are blocked or flaky.
 async function drawQr(parent, text) {
   const QRCode = await loadQrLib();
   const canvas = document.createElement('canvas');
@@ -221,7 +236,7 @@ async function drawQr(parent, text) {
 let qrLibPromise = null;
 function loadQrLib() {
   if (!qrLibPromise) {
-    qrLibPromise = import('https://esm.sh/qrcode@1.5.4').then((m) => m.default || m);
+    qrLibPromise = import('./qrcode.mjs').then((m) => m.default || m);
   }
   return qrLibPromise;
 }
