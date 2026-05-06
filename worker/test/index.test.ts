@@ -39,6 +39,37 @@ describe('worker routes', () => {
     expect(res.status).toBe(405);
   });
 
+  it('handles CORS preflight on /s/:token/* with 204 and CORS headers', async () => {
+    const res = await SELF.fetch(`https://w.test/s/${HEX_A}/all`, {
+      method: 'OPTIONS',
+      headers: {
+        Origin: 'https://example.test',
+        'Access-Control-Request-Method': 'GET',
+      },
+    });
+    expect(res.status).toBe(204);
+    expect(res.headers.get('access-control-allow-origin')).toBe('*');
+    expect(res.headers.get('access-control-allow-methods') ?? '').toContain('GET');
+  });
+
+  it('attaches CORS headers to the unknown-token 404 (so browsers see the error)', async () => {
+    const res = await SELF.fetch(`https://w.test/s/${HEX_C}/all`);
+    expect(res.status).toBe(404);
+    expect(res.headers.get('access-control-allow-origin')).toBe('*');
+  });
+
+  it('attaches CORS headers to the meta success response', async () => {
+    const res = await SELF.fetch(`https://w.test/s/${HEX_A}/_meta`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('access-control-allow-origin')).toBe('*');
+  });
+
+  it('attaches CORS headers to the group YAML success response', async () => {
+    const res = await SELF.fetch(`https://w.test/s/${HEX_A}/all`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('access-control-allow-origin')).toBe('*');
+  });
+
   it('returns 404 for an unknown path', async () => {
     const res = await SELF.fetch('https://w.test/nope');
     expect(res.status).toBe(404);

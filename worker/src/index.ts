@@ -34,12 +34,33 @@ const TEXT_429 = 'Too Many Requests\n';
 
 const PATH_RE = /^\/s\/([0-9a-f]{64})\/([A-Za-z0-9_-]+)$/;
 
+// CORS headers attached to every response from the /s/:token/* endpoints.
+// The landing page on GitHub Pages calls these from a browser, so we need
+// `access-control-allow-origin` on success AND error responses — otherwise
+// the browser turns a useful 404/429/502 into an opaque 'TypeError: Failed
+// to fetch' and the page just says 'cannot reach Worker'.
+//
+// We allow any origin because the URL itself carries the auth secret; there's
+// no cookie or header a malicious origin could leak by triggering a fetch.
+const CORS_HEADERS: Record<string, string> = {
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET, HEAD, OPTIONS',
+  'access-control-max-age': '86400',
+  vary: 'Origin',
+};
+
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url);
 
+    // CORS preflight: respond before any other logic so browsers can probe
+    // the endpoint without tripping our 405 / 404 paths.
+    if (request.method === 'OPTIONS' && PATH_RE.test(url.pathname)) {
+      return new Response(null, { status: 204, headers: { ...CORS_HEADERS } });
+    }
+
     if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return text(405, 'Method Not Allowed\n', { Allow: 'GET, HEAD' });
+      return text(405, 'Method Not Allowed\n', { Allow: 'GET, HEAD, OPTIONS' });
     }
 
     if (url.pathname === '/healthz') {
@@ -63,18 +84,18 @@ export default {
       users = parseUserTokens(env.USER_TOKENS_JSON);
     } catch (err) {
       console.error('USER_TOKENS_JSON parse error:', (err as Error).message);
-      return text(500, 'Server misconfigured\n');
+      return text(500, 'Server misconfigured\n', CORS_HEADERS);
     }
     const user = lookupUser(users, token);
     if (!user) {
-      return text(404, TEXT_404);
+      return text(404, TEXT_404, CORS_HEADERS);
     }
 
     // --- Rate limit on (token, IP) ---
     const ip = request.headers.get('cf-connecting-ip') ?? 'unknown';
     const perMin = clampInt(env.RATELIMIT_PER_MINUTE, 60, 1, 10_000);
     if (!takeToken(`${token}:${ip}`, perMin)) {
-      return text(429, TEXT_429, { 'Retry-After': '60' });
+      return text(429, TEXT_429, { ...CORS_HEADERS, 'Retry-After': '60' });
     }
 
     // --- Fetch + parse upstream ---
@@ -88,7 +109,7 @@ export default {
       });
     } catch (err) {
       console.error('upstream fetch error:', (err as Error).message);
-      return text(502, 'Upstream Unavailable\n');
+      return text(502, 'Upstream Unavailable\n', CORS_HEADERS);
     }
 
     let parsed: ReturnType<typeof parseSubscription>;
@@ -96,7 +117,7 @@ export default {
       parsed = parseSubscription(upstream.body);
     } catch (err) {
       console.error('subscription parse error:', (err as Error).message);
-      return text(502, 'Upstream parse failed\n');
+      return text(502, 'Upstream parse failed\n', CORS_HEADERS);
     }
 
     // --- Meta endpoint (lists groups available to this user) ---
@@ -110,9 +131,6 @@ export default {
           description: g.description,
           count: counts[g.id] ?? 0,
         }));
-      // CORS: the GitHub Pages landing page calls this from a browser. We
-      // allow any origin because the URL itself contains the auth secret —
-      // there's nothing extra a CSRF could leak.
       return json(
         200,
         {
@@ -122,23 +140,24 @@ export default {
           upstream_stale: upstream.stale,
           groups,
         },
-        { 'access-control-allow-origin': '*' },
+        CORS_HEADERS,
       );
     }
 
     // --- Group endpoint ---
     if (!userHasGroupAccess(user, groupId)) {
-      return text(404, TEXT_404);
+      return text(404, TEXT_404, CORS_HEADERS);
     }
     const yaml = emitGroupYaml(parsed, groupId);
     if (yaml === null) {
-      return text(404, TEXT_404);
+      return text(404, TEXT_404, CORS_HEADERS);
     }
 
     // The body is a Clash subscription. We mirror the content-type the
     // upstream uses (text/yaml; charset=utf-8) and add a short max-age so a
     // family member's "refresh" gets fresh data within the cache TTL window.
     const headers: Record<string, string> = {
+      ...CORS_HEADERS,
       'content-type': 'text/yaml; charset=utf-8',
       'cache-control': `public, max-age=${ttl}`,
       'x-group': groupId,
